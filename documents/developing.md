@@ -28,7 +28,8 @@ pip install -e '.[dev]'
 pytest-bdd is held below version 8 to match the version Debian packages, so
 both environments read the feature files the same way. Version 7 does not
 support the Gherkin `Rule:` keyword, so rules are written as `# Rule:`
-comments for now.
+comments for now. pytest is held below version 9 because pytest-bdd 7
+depends on pytest internals that version 9 removed.
 
 ## Check your work
 
@@ -41,9 +42,9 @@ make test-unit        # unit tests for the train_alerts package
 make test-acceptance  # Gherkin scenarios against the train_alerts package
 ```
 
-All acceptance tests are currently skipped, because their steps and the
-package are not written yet. Run `pytest -rs tests/acceptance` to see why each
-one is skipped.
+The delay acceptance scenarios run against the orchestrator and fake
+adapters. Other acceptance scenarios remain skipped until their features are
+implemented. Run `pytest -rs tests/acceptance` to see why each one is skipped.
 
 ## Layout
 
