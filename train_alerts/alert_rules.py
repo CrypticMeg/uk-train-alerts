@@ -10,6 +10,18 @@ class AlertRules:
         """Store the configured delay band size."""
         self._delay_band_size = delay_band_size
 
+    def is_cancellation(
+        self, cancelled: bool, alterations: tuple[str, ...]
+    ) -> bool:
+        """Return whether the train is cancelled or altered."""
+        return cancelled or bool(alterations)
+
+    def should_notify_cancellation(
+        self, previously_notified: bool
+    ) -> bool:
+        """Return whether a cancellation has not already been notified."""
+        return not previously_notified
+
     def delay_band(self, delay_minutes: int) -> int:
         """Return the delay band, treating early trains as on time."""
         return max(0, delay_minutes // self._delay_band_size)
