@@ -1,6 +1,6 @@
 """Coordinate train checks and notifications."""
 import logging
-from typing import Protocol
+from typing import Optional, Protocol
 
 from train_alerts.alert_rules import AlertRules
 
@@ -18,7 +18,9 @@ class TrainStatus(Protocol):
 class DelayNotifier(Protocol):
     """Deliver delay notifications."""
 
-    def send_delay(self, journey_id: str, delay_minutes: int | None) -> bool:
+    def send_delay(
+        self, journey_id: str, delay_minutes: Optional[int]
+    ) -> bool:
         """Deliver a delay or, for None, a back-on-time notification."""
         ...
 
@@ -26,7 +28,7 @@ class DelayNotifier(Protocol):
 class DelayState(Protocol):
     """Store the last successfully notified delay band."""
 
-    def get_delay_band(self, journey_id: str) -> int | None:
+    def get_delay_band(self, journey_id: str) -> Optional[int]:
         """Return the last notified band, or None before any notification."""
         ...
 
