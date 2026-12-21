@@ -1,11 +1,12 @@
 """Apply train notification rules."""
+from datetime import time
 from typing import Optional
 
 
 class AlertRules:
     """Apply domain rules to train status changes."""
 
-    def __init__(self, delay_band_size: int) -> None:
+    def __init__(self, delay_band_size: int = 5) -> None:
         """Store the configured delay band size."""
         self._delay_band_size = delay_band_size
 
@@ -23,3 +24,49 @@ class AlertRules:
             previous_band = 0
 
         return self.delay_band(current_delay_minutes) != previous_band
+
+    def departure_band(
+        self,
+        odt: time,
+        actual_departure: Optional[time],
+    ) -> int:
+        """Return the departure band.
+
+        Band 0: departed on time or early.
+        Band -1: not yet departed.
+        Band N > 0: N minutes late.
+        """
+        if actual_departure is None:
+            return -1
+
+        odt_minutes = odt.hour * 60 + odt.minute
+        departure_minutes = (
+            actual_departure.hour * 60 + actual_departure.minute
+        )
+        late_minutes = departure_minutes - odt_minutes
+
+        return max(0, late_minutes)
+
+    def should_notify_departure(
+        self,
+        previous_band: Optional[int],
+        odt: time,
+        actual_departure: Optional[time],
+        current_time: Optional[time] = None,
+    ) -> bool:
+        """Return whether to notify about departure status.
+
+        Do not notify before the ODT. Notify on status changes.
+        """
+        if current_time is None:
+            current_time = time.max
+
+        if current_time < odt:
+            return False
+
+        current_band = self.departure_band(odt, actual_departure)
+
+        if previous_band is None:
+            return True
+
+        return current_band != previous_band
