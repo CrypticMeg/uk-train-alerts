@@ -10,6 +10,8 @@ alerts:
 
 journeys:
   - label: "Morning commute"
+    service_id: "L00001"
+    origin_days_before: 0
     origin: "ABC"
     destination: "XYZ"
     scheduled_departure: "08:00"
