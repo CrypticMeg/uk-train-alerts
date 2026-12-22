@@ -1,10 +1,19 @@
 """Coordinate cancellation checks and notifications."""
 import logging
+from enum import Enum, auto
 from typing import Protocol
 
 from train_alerts.alert_rules import AlertRules
 
 logger = logging.getLogger(__name__)
+
+
+class CancellationOutcome(Enum):
+    """Describe what to do after a cancellation check."""
+
+    CONTINUE = auto()
+    STOP = auto()
+    RETRY = auto()
 
 
 class CancellationStatus(Protocol):
@@ -55,31 +64,31 @@ class CancellationOrchestrator:
         self._notifier = notifier
         self._state = state
 
-    def check_cancellation(self, journey_id: str) -> bool:
-        """Notify of cancellation and return whether monitoring continues."""
+    def check_cancellation(self, journey_id: str) -> CancellationOutcome:
+        """Notify of cancellation and return the monitoring outcome."""
         previously_notified = self._state.get_cancellation_notified(
             journey_id
         )
         if previously_notified:
-            return False
+            return CancellationOutcome.STOP
 
         cancelled, alterations = (
             self._train_status.get_cancellation_status(journey_id)
         )
         if not self._alert_rules.is_cancellation(cancelled, alterations):
-            return True
+            return CancellationOutcome.CONTINUE
 
         if not self._alert_rules.should_notify_cancellation(
             previously_notified
         ):
-            return False
+            return CancellationOutcome.STOP
 
         altered = not cancelled and bool(alterations)
         if self._notifier.send_cancellation(journey_id, altered):
             self._state.record_cancellation_notified(journey_id)
-            return False
+            return CancellationOutcome.STOP
 
         logger.warning(
             "Cancellation notification not delivered for %s", journey_id
         )
-        return True
+        return CancellationOutcome.RETRY

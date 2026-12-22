@@ -1,6 +1,6 @@
 """Test departure notification rules."""
 import pytest
-from datetime import time
+from datetime import datetime, time, timezone
 
 from train_alerts.alert_rules import AlertRules
 
@@ -37,6 +37,18 @@ class TestDepartureBand:
         odt = time(15, 0)
         actual_departure = None
         assert rules.departure_band(odt, actual_departure) == -1
+
+    def test_departure_after_midnight_uses_the_actual_date(self, rules):
+        """Calculate lateness across midnight correctly."""
+        odt = datetime(2026, 10, 26, 23, 55)
+        actual = datetime(2026, 10, 27, 0, 7)
+        assert rules.departure_band(odt, actual) == 12
+
+    def test_departure_uses_elapsed_time_across_offset_change(self, rules):
+        """Use offsets when clocks move back between departure times."""
+        odt = datetime.fromisoformat("2026-10-25T01:55:00+01:00")
+        actual = datetime.fromisoformat("2026-10-25T01:05:00+00:00")
+        assert rules.departure_band(odt, actual) == 10
 
 
 class TestDepartureNotification:
@@ -114,3 +126,9 @@ class TestDepartureNotification:
         assert rules.should_notify_departure(
             previous_band, odt, actual_departure
         )
+
+    def test_check_after_midnight_is_after_previous_day_odt(self, rules):
+        """Notify when the check occurs on the day after the origin time."""
+        odt = datetime(2026, 10, 26, 23, 55, tzinfo=timezone.utc)
+        now = datetime(2026, 10, 27, 0, 5, tzinfo=timezone.utc)
+        assert rules.should_notify_departure(None, odt, None, now)

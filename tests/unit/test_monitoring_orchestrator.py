@@ -61,6 +61,45 @@ def test_combines_late_departure_with_new_delay_band():
     state.record_delay_band.assert_called_once_with("journey-1", 1)
 
 
+def test_missing_delay_does_not_prevent_departure_notification():
+    """Report a departure even when the boarding delay is unavailable."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
+    train_status.get_delay_minutes.return_value = None
+
+    monitored = orchestrator.check_journey("journey-1", time(15, 3))
+
+    notifier.send_combined.assert_called_once_with("journey-1", -1, None)
+    state.record_departure_band.assert_called_once_with("journey-1", -1)
+    state.record_delay_band.assert_not_called()
+    assert monitored
+
+
+def test_missing_delay_does_not_change_notified_band():
+    """Leave the previous delay band alone when delay data is missing."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
+    train_status.get_delay_minutes.return_value = None
+    state.get_departure_band.return_value = -1
+    state.get_delay_band.return_value = 2
+
+    monitored = orchestrator.check_journey("journey-1", time(15, 8))
+
+    notifier.send_combined.assert_not_called()
+    state.record_delay_band.assert_not_called()
+    assert monitored
+
+
+def test_combines_departure_and_back_on_time_notification():
+    """Distinguish a return to band zero from no delay notification."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
+    train_status.get_delay_minutes.return_value = 2
+    state.get_delay_band.return_value = 1
+
+    orchestrator.check_journey("journey-1", time(15, 3))
+
+    notifier.send_combined.assert_called_once_with("journey-1", -1, 0)
+    state.record_delay_band.assert_called_once_with("journey-1", 0)
+
+
 def test_train_departed_boarding_station_stops_monitoring():
     """Stop monitoring without notification once boarding departure occurs."""
     orchestrator, train_status, notifier, _ = make_orchestrator()

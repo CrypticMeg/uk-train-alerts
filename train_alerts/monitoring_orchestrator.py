@@ -1,6 +1,6 @@
 """Coordinate all notifications due for one monitored journey."""
 import logging
-from datetime import time
+from datetime import datetime, time
 from typing import Optional, Protocol
 
 from train_alerts.alert_rules import AlertRules
@@ -27,16 +27,18 @@ class JourneyStatus(Protocol):
         """Return whether the train has departed the boarding station."""
         ...
 
-    def get_odt(self, journey_id: str) -> time:
+    def get_odt(self, journey_id: str) -> time | datetime:
         """Return the origin departure time."""
         ...
 
-    def get_actual_departure(self, journey_id: str) -> Optional[time]:
+    def get_actual_departure(
+        self, journey_id: str
+    ) -> Optional[time | datetime]:
         """Return the actual departure time or None."""
         ...
 
-    def get_delay_minutes(self, journey_id: str) -> int:
-        """Return the boarding-station delay."""
+    def get_delay_minutes(self, journey_id: str) -> Optional[int]:
+        """Return the boarding-station delay, or None if unavailable."""
         ...
 
 
@@ -53,7 +55,7 @@ class JourneyNotifier(Protocol):
         departure_minutes_late: Optional[int],
         delay_minutes: Optional[int],
     ) -> bool:
-        """Deliver notifications due for one journey."""
+        """Deliver notifications, using delay zero for back on time."""
         ...
 
 
@@ -98,15 +100,17 @@ class MonitoringOrchestrator:
         alert_rules: AlertRules,
         notifier: JourneyNotifier,
         state: JourneyState,
+        manage_outage_recovery: bool = True,
     ) -> None:
         """Store the components needed for one journey check."""
         self._train_status = train_status
         self._alert_rules = alert_rules
         self._notifier = notifier
         self._state = state
+        self._manage_outage_recovery = manage_outage_recovery
 
     def check_journey(
-        self, journey_id: str, current_time: time
+        self, journey_id: str, current_time: time | datetime
     ) -> bool:
         """Combine due notifications.
 
@@ -123,7 +127,8 @@ class MonitoringOrchestrator:
                     )
             return True
 
-        self._state.clear_data_outage_notified(journey_id)
+        if self._manage_outage_recovery:
+            self._state.clear_data_outage_notified(journey_id)
         if not self._train_status.is_train_found(journey_id):
             logger.error("Journey train not found: %s", journey_id)
             return True
@@ -157,13 +162,15 @@ class MonitoringOrchestrator:
             )
 
         delay = self._train_status.get_delay_minutes(journey_id)
-        previous_delay_band = self._state.get_delay_band(journey_id)
-        delay_due = self._alert_rules.should_notify_delay(
-            previous_delay_band, delay
-        )
+        delay_due = False
         delay_band = None
-        if delay_due:
-            delay_band = self._alert_rules.delay_band(delay)
+        if delay is not None:
+            previous_delay_band = self._state.get_delay_band(journey_id)
+            delay_due = self._alert_rules.should_notify_delay(
+                previous_delay_band, delay
+            )
+            if delay_due:
+                delay_band = self._alert_rules.delay_band(delay)
 
         if not departure_due and not delay_due:
             if boarding_departed:
@@ -173,7 +180,9 @@ class MonitoringOrchestrator:
         departure_minutes = departure_band
         if departure_band == 0:
             departure_minutes = 0
-        delay_minutes = delay if delay_band else None
+        delay_minutes = None
+        if delay_due:
+            delay_minutes = delay if delay_band else 0
 
         if not self._notifier.send_combined(
             journey_id, departure_minutes, delay_minutes

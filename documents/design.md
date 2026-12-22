@@ -32,9 +32,11 @@ Notifications fall into four groups:
   including when the train is back on time. Changes within a band are not
   reported.
 - **Cancellation.** A cancelled, partly cancelled or diverted train is
-  reported as soon as it is seen, then no longer monitored.
+  reported as soon as it is seen, then no longer monitored. If delivery fails,
+  other journey alerts are suppressed and cancellation is retried.
 - **Data outage.** If train data cannot be fetched, you are told once per
-  outage.
+  outage across all journeys. Recovery requires successful data requests for
+  every active journey in one check; a subsequent outage is reported again.
 
 Notifications due for one journey in the same check are combined into one
 message.
@@ -56,6 +58,8 @@ departed your boarding station, or has been removed from the calendar.
   due again at the next check.
 - A train that cannot be found in the data is a system error. It is logged,
   and no notification is sent.
+- If no boarding departure forecast or actual time is available, the delay
+  decision is skipped; cancellation and origin departure are still checked.
 
 ## Structure
 

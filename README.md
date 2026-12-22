@@ -21,8 +21,9 @@ then run:
 python check_trains.py
 ```
 
-This runs the proof-of-concept script, which is the only implementation so
-far. See the [design](documents/design.md) for where it is heading.
+This runs the proof-of-concept script. The replacement package has
+journey-checking components and adapters, but no local entry point yet.
+See the [design](documents/design.md) for where it is heading.
 
 ## Documents
 
