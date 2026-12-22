@@ -312,8 +312,11 @@ def check_one(context, hh, mm):
 def check_all(context):
     """Check one or several monitored journeys."""
     if "journeys" in context:
+        context["journey_results"] = {}
         for journey_id, (_, orchestrator) in context["journeys"].items():
-            orchestrator.check_journey(journey_id, time(15, 10))
+            context["journey_results"][journey_id] = (
+                orchestrator.check_journey(journey_id, time(15, 10))
+            )
         return
     context["monitored"] = context["orchestrator"].check_journey(
         context["journey_id"], time(15, 10)
@@ -365,16 +368,31 @@ def no_longer_monitored(context):
 
 @then("each journey's notifications are decided independently")
 def independent(context):
-    """Verify each journey has its own orchestrator."""
-    assert len(context["journeys"]) == 2
+    """Verify both journeys are checked and decide independently."""
+    assert context["journey_results"] == {
+        "journey-1": True,
+        "journey-2": True,
+    }
+    notifications_by_journey = {
+        journey_id: [] for journey_id in context["journeys"]
+    }
+    for notification in context["notifier"].notifications:
+        notifications_by_journey[notification[0]].append(
+            notification[1:]
+        )
+    assert notifications_by_journey == {
+        "journey-1": [(-1, None)],
+        "journey-2": [],
+    }
 
 
 @then("each notification identifies its train")
 def identifies_train(context):
-    """Verify no journey notification is delivered here incorrectly."""
+    """Verify each delivered notification names a checked journey."""
+    assert context["notifier"].notifications
     assert all(
-        journey_id in context["journeys"]
-        for journey_id in context["journeys"]
+        notification[0] in context["journey_results"]
+        for notification in context["notifier"].notifications
     )
 
 
