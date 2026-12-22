@@ -2,7 +2,10 @@
 from unittest.mock import Mock
 
 from train_alerts.alert_rules import AlertRules
-from train_alerts.cancellation_orchestrator import CancellationOrchestrator
+from train_alerts.cancellation_orchestrator import (
+    CancellationOrchestrator,
+    CancellationOutcome,
+)
 
 
 def make_orchestrator(
@@ -36,7 +39,7 @@ def test_cancellation_notifies_and_stops_monitoring():
     train_status.get_cancellation_status.assert_called_once_with("journey-1")
     notifier.send_cancellation.assert_called_once_with("journey-1", False)
     state.record_cancellation_notified.assert_called_once_with("journey-1")
-    assert not monitored
+    assert monitored == CancellationOutcome.STOP
 
 
 def test_alteration_notifies_as_cancellation():
@@ -49,7 +52,7 @@ def test_alteration_notifies_as_cancellation():
     monitored = orchestrator.check_cancellation("journey-1")
 
     notifier.send_cancellation.assert_called_once_with("journey-1", True)
-    assert not monitored
+    assert monitored == CancellationOutcome.STOP
 
 
 def test_failed_delivery_keeps_monitoring_and_retries():
@@ -59,7 +62,7 @@ def test_failed_delivery_keeps_monitoring_and_retries():
     monitored = orchestrator.check_cancellation("journey-1")
 
     state.record_cancellation_notified.assert_not_called()
-    assert monitored
+    assert monitored == CancellationOutcome.RETRY
 
 
 def test_previously_notified_cancellation_stops_monitoring():
@@ -72,7 +75,7 @@ def test_previously_notified_cancellation_stops_monitoring():
 
     notifier.send_cancellation.assert_not_called()
     state.record_cancellation_notified.assert_not_called()
-    assert not monitored
+    assert monitored == CancellationOutcome.STOP
 
 
 def test_normal_status_keeps_monitoring_without_notification():
@@ -83,4 +86,4 @@ def test_normal_status_keeps_monitoring_without_notification():
 
     notifier.send_cancellation.assert_not_called()
     state.record_cancellation_notified.assert_not_called()
-    assert monitored
+    assert monitored == CancellationOutcome.CONTINUE
