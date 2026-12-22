@@ -91,10 +91,16 @@ The system runs as a systemd timer every five minutes on a home server,
 installed from a Debian package. Run state is kept in PostgreSQL on a separate
 server, in the `uk_train_alerts` schema of an existing database. An
 administrator creates the schema and grants the application role permission
-to use it and create tables; the application creates its own tables there.
-Before switching an existing installation, check for state in unqualified
-tables and arrange any necessary migration. State is not migrated
-automatically. Secrets are passed to the service as systemd credentials.
+to use it only.  The administrator creates and is responsible for the correct table
+structure within the schema.  To ensure that the correct schema exists for each version
+of the application the schema changes should be stored in SQL files under a
+`migrations` directory, named thus `001_create_initial _structure.sql`,
+`002_<next_change>.sql` etc.  There should exist in the DB schema a table to track
+which was the latest migration to have been run.  For packaging, it is envisaged that
+the administrator will extend the `Makefile` to include a `make migrate` target to handle
+this.
+
+Secrets are passed to the service as SystemD credentials.
 
 The [RTT API specification](https://realtimetrains.github.io/api-specification/)
 lists `data.rtt.io` as the API server. The infrastructure diagram's
