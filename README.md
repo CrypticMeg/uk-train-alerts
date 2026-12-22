@@ -18,12 +18,14 @@ Edit `config.yaml` with your journeys and `.env` with your token and topic,
 then run:
 
 ```bash
-python check_trains.py
+uk-train-alerts
 ```
 
-This runs the proof-of-concept script. The replacement package has
-journey-checking components and adapters, but no local entry point yet.
-See the [design](documents/design.md) for where it is heading.
+You can also run `python -m train_alerts`.
+
+This runs the replacement package once. PostgreSQL connection settings use
+the standard libpq environment variables. See the [design](documents/design.md)
+for the scheduled systemd deployment.
 
 ## Documents
 

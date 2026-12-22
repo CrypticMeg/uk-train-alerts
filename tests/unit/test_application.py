@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from train_alerts.application import build_orchestrator
+from train_alerts.application import build_orchestrator, run_check
 from train_alerts.journey_config import Journey
 
 
@@ -220,4 +220,48 @@ def test_shared_rtt_outage_notifies_once_until_all_journeys_recover(
     assert all(
         "unavailable" in call.kwargs["data"].decode()
         for call in session.post.call_args_list
+    )
+
+
+def test_run_check_loads_and_checks_active_journeys(
+    tmp_path, monkeypatch,
+):
+    """Load the active journeys and run one assembled batch check."""
+    timezone = ZoneInfo("Europe/London")
+    now = datetime(2026, 10, 27, 8, 0, tzinfo=timezone)
+    journey = Journey(
+        "2026-10-27:Morning", "Morning", "ABC", "XYZ",
+        datetime(2026, 10, 27, 8, 0, tzinfo=timezone),
+        "L00001", date(2026, 10, 27),
+    )
+    batch = Mock()
+    batch.check_journeys = Mock()
+
+    def load_journeys(path, check_time):
+        """Return one active journey for the test."""
+        assert path == tmp_path / "config.yaml"
+        assert check_time == now
+        return [journey], 5
+
+    monkeypatch.setattr(
+        "train_alerts.application.load_journeys", load_journeys
+    )
+    monkeypatch.setattr(
+        "train_alerts.application.build_orchestrator",
+        Mock(return_value=batch),
+    )
+    session = Mock()
+    connection = Mock()
+
+    run_check(
+        tmp_path / "config.yaml",
+        now,
+        "test-refresh-token",
+        "https://ntfy.invalid/topic",
+        session,
+        connection,
+    )
+
+    batch.check_journeys.assert_called_once_with(
+        ["2026-10-27:Morning"], now
     )
