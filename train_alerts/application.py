@@ -1,12 +1,14 @@
 """Assemble the journey-checking components."""
 from collections.abc import Iterable
+from datetime import datetime
+from pathlib import Path
 
 import requests
 
 from train_alerts.alert_rules import AlertRules
 from train_alerts.batch_orchestrator import BatchOrchestrator
 from train_alerts.cancellation_orchestrator import CancellationOrchestrator
-from train_alerts.journey_config import Journey
+from train_alerts.journey_config import Journey, load_journeys
 from train_alerts.journey_orchestrator import JourneyOrchestrator
 from train_alerts.monitoring_orchestrator import MonitoringOrchestrator
 from train_alerts.ntfy_notifier import NtfyNotifier
@@ -40,3 +42,29 @@ def build_orchestrator(
     )
     journey = JourneyOrchestrator(cancellation, monitoring)
     return BatchOrchestrator(status, state, journey, monitoring)
+
+
+def run_check(
+    config_path: Path,
+    now: datetime,
+    refresh_token: str,
+    topic_url: str,
+    session: requests.Session,
+    connection: StateConnection,
+) -> None:
+    """Load active journeys and run one monitoring check."""
+    journeys, delay_band_size = load_journeys(config_path, now)
+    if not journeys:
+        return
+    batch = build_orchestrator(
+        journeys,
+        delay_band_size,
+        refresh_token,
+        topic_url,
+        session,
+        connection,
+    )
+    batch.check_journeys(
+        [journey.journey_id for journey in journeys],
+        now,
+    )
