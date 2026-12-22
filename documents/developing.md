@@ -53,8 +53,8 @@ Confirmed acceptance scenarios run against orchestrators and fake adapters.
 Unconfirmed assumptions remain skipped. Run `pytest -rs tests/acceptance` to
 see why each one is skipped.
 
-The new package can assemble the RTT, ntfy and PostgreSQL adapters, but has no
-local entry point yet. Its tests fake HTTP and use an in-memory SQL substitute;
+The new package assembles the RTT, ntfy and PostgreSQL adapters and provides a
+local entry point. Its tests fake HTTP and use an in-memory SQL substitute;
 they do not verify a live RTT account, ntfy topic or PostgreSQL server.
 
 For the new configuration loader, each journey needs a unique `label` and an
