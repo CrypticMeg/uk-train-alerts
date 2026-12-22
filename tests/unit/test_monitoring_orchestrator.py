@@ -101,14 +101,48 @@ def test_combines_departure_and_back_on_time_notification():
 
 
 def test_train_departed_boarding_station_stops_monitoring():
-    """Stop monitoring without notification once boarding departure occurs."""
-    orchestrator, train_status, notifier, _ = make_orchestrator()
+    """Stop without another alert when origin departure was already sent."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
     train_status.has_departed_boarding_station.return_value = True
+    train_status.get_actual_departure.return_value = time(15, 0)
+    state.get_departure_band.return_value = 0
 
     monitored = orchestrator.check_journey("journey-1", time(15, 8))
 
     notifier.send_combined.assert_not_called()
     assert not monitored
+
+
+def test_boarding_departure_reports_due_origin_but_not_boarding_delay():
+    """Send an outstanding origin departure before monitoring stops."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
+    train_status.has_departed_boarding_station.return_value = True
+    train_status.get_actual_departure.return_value = time(15, 7)
+    state.get_departure_band.return_value = -1
+
+    monitored = orchestrator.check_journey("journey-1", time(15, 8))
+
+    notifier.send_combined.assert_called_once_with("journey-1", 7, None)
+    state.record_departure_band.assert_called_once_with("journey-1", 7)
+    state.record_delay_band.assert_not_called()
+    assert not monitored
+
+
+def test_boarding_departure_retries_failed_origin_notification():
+    """Keep monitoring until the outstanding origin notification is sent."""
+    orchestrator, train_status, notifier, state = make_orchestrator()
+    train_status.has_departed_boarding_station.return_value = True
+    train_status.get_actual_departure.return_value = time(15, 7)
+    state.get_departure_band.return_value = -1
+    notifier.send_combined.side_effect = [False, True]
+
+    assert orchestrator.check_journey("journey-1", time(15, 8))
+    state.record_departure_band.assert_not_called()
+    assert not orchestrator.check_journey("journey-1", time(15, 13))
+
+    assert notifier.send_combined.call_count == 2
+    state.record_departure_band.assert_called_once_with("journey-1", 7)
+    state.record_delay_band.assert_not_called()
 
 
 def test_data_outage_notifies_once():

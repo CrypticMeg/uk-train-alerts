@@ -64,10 +64,21 @@ Feature: Monitoring journeys
 
     Scenario: Train departs the boarding station
       Given a monitored journey with a delay band size N of 5 minutes
+      And the commuter has been notified that the train departed on time
       And the train has departed the boarding station
       And the train is now 10 minutes late
       When the system checks the trains
       Then no notification is sent
+      And the journey is no longer monitored
+
+    Scenario: Origin departure is still due at a later boarding station
+      Given a monitored journey with a delay band size N of 5 minutes
+      And the commuter has been notified that the train has not yet departed
+      And the train departed its origin at 15:07
+      And the train has departed the boarding station
+      And the train is now 10 minutes late
+      When the system checks the trains
+      Then the commuter is notified that the train departed 7 minutes late
       And the journey is no longer monitored
 
     Scenario: Boarding station is the origin
