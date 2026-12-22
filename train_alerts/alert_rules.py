@@ -1,6 +1,13 @@
 """Apply train notification rules."""
-from datetime import time
+from datetime import datetime, time, timezone
 from typing import Optional
+
+
+def _utc_if_aware(value: datetime) -> datetime:
+    """Convert an aware datetime to UTC and leave a naive datetime alone."""
+    if value.utcoffset() is not None:
+        return value.astimezone(timezone.utc)
+    return value
 
 
 class AlertRules:
@@ -39,8 +46,8 @@ class AlertRules:
 
     def departure_band(
         self,
-        odt: time,
-        actual_departure: Optional[time],
+        odt: time | datetime,
+        actual_departure: Optional[time | datetime],
     ) -> int:
         """Return the departure band.
 
@@ -50,6 +57,18 @@ class AlertRules:
         """
         if actual_departure is None:
             return -1
+
+        if isinstance(odt, datetime) and isinstance(
+            actual_departure, datetime
+        ):
+            elapsed = (
+                _utc_if_aware(actual_departure) - _utc_if_aware(odt)
+            ).total_seconds()
+            return max(0, int(elapsed // 60))
+        if not isinstance(odt, time) or not isinstance(
+            actual_departure, time
+        ):
+            raise TypeError("departure times must both include dates or not")
 
         odt_minutes = odt.hour * 60 + odt.minute
         departure_minutes = (
@@ -62,19 +81,27 @@ class AlertRules:
     def should_notify_departure(
         self,
         previous_band: Optional[int],
-        odt: time,
-        actual_departure: Optional[time],
-        current_time: Optional[time] = None,
+        odt: time | datetime,
+        actual_departure: Optional[time | datetime],
+        current_time: Optional[time | datetime] = None,
     ) -> bool:
         """Return whether to notify about departure status.
 
         Do not notify before the ODT. Notify on status changes.
         """
-        if current_time is None:
-            current_time = time.max
-
-        if current_time < odt:
-            return False
+        if current_time is not None:
+            if isinstance(current_time, datetime) and isinstance(
+                odt, datetime
+            ):
+                if _utc_if_aware(current_time) < _utc_if_aware(odt):
+                    return False
+            elif isinstance(current_time, time) and isinstance(odt, time):
+                if current_time < odt:
+                    return False
+            else:
+                raise TypeError(
+                    "check and origin times must both include dates"
+                )
 
         current_band = self.departure_band(odt, actual_departure)
 
