@@ -57,12 +57,6 @@ The new package can assemble the RTT, ntfy and PostgreSQL adapters, but has no
 local entry point yet. Its tests fake HTTP and use an in-memory SQL substitute;
 they do not verify a live RTT account, ntfy topic or PostgreSQL server.
 
-The PostgreSQL adapter uses the `uk_train_alerts` schema. A database
-administrator must create it and grant the application role `USAGE` and
-`CREATE` on the schema before the adapter creates its tables. Before switching
-an existing installation, inspect any old unqualified state tables and
-arrange migration if needed; the adapter does not migrate them.
-
 For the new configuration loader, each journey needs a unique `label` and an
 RTT `service_id` (the identity, without the namespace or date). `origin` is
 the boarding station. `origin_days_before` is the number of days between the

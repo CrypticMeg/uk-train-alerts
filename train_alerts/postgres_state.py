@@ -28,24 +28,8 @@ class PostgresState:
     """Store independently notified state for each dated journey."""
 
     def __init__(self, connection: StateConnection) -> None:
-        """Create the state table using the supplied connection."""
+        """Store the supplied connection to the provisioned state schema."""
         self._connection = connection
-        self._connection.execute(
-            """CREATE TABLE IF NOT EXISTS uk_train_alerts.journey_state (
-                journey_id TEXT PRIMARY KEY,
-                departure_band INTEGER,
-                delay_band INTEGER,
-                cancellation_notified BOOLEAN NOT NULL DEFAULT FALSE,
-                monitoring_stopped BOOLEAN NOT NULL DEFAULT FALSE
-            )"""
-        )
-        self._connection.execute(
-            """CREATE TABLE IF NOT EXISTS uk_train_alerts.application_state (
-                name TEXT PRIMARY KEY,
-                outage_notified BOOLEAN NOT NULL DEFAULT FALSE
-            )"""
-        )
-        self._connection.commit()
 
     def _read(self, journey_id: str) -> Optional[tuple]:
         """Read a journey's stored values, if any."""
