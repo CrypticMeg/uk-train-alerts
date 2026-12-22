@@ -204,6 +204,13 @@ def previous_not_yet(context):
     )
 
 
+@given("the commuter has been notified that the train departed on time")
+def previous_origin_on_time(context):
+    """Record a previous on-time origin departure notification."""
+    context["status"].actual_departure = time(15, 0)
+    context["state"].record_departure_band(context["journey_id"], 0)
+
+
 @given("monitored journeys on the 15:00 and 16:00 trains")
 def two_journeys(context):
     """Create independent status and orchestrator entries."""
@@ -444,4 +451,15 @@ def notified_origin(context):
     """Verify an on-time origin departure notification."""
     assert context["notifier"].notifications == [
         (context["journey_id"], 0, None)
+    ]
+
+
+@then(parsers.parse(
+    "the commuter is notified that the train departed {minutes:d} "
+    "minutes late"
+))
+def notified_origin_late(context, minutes):
+    """Verify only the due origin departure notification was delivered."""
+    assert context["notifier"].notifications == [
+        (context["journey_id"], minutes, None)
     ]

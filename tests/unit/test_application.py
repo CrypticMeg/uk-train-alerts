@@ -1,5 +1,4 @@
 """Test the assembled journey-checking components."""
-import sqlite3
 from datetime import date, datetime
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
@@ -10,22 +9,6 @@ from train_alerts.application import build_orchestrator
 from train_alerts.journey_config import Journey
 
 
-class LocalConnection:
-    """Provide an in-memory SQL connection for an assembled check."""
-
-    def __init__(self):
-        """Create an isolated database."""
-        self.connection = sqlite3.connect(":memory:")
-
-    def execute(self, query, params=()):
-        """Execute state SQL with translated placeholders."""
-        return self.connection.execute(query.replace("%s", "?"), params)
-
-    def commit(self):
-        """Commit a state change."""
-        self.connection.commit()
-
-
 def response(payload):
     """Create a successful fake HTTP response."""
     result = Mock()
@@ -34,7 +17,9 @@ def response(payload):
     return result
 
 
-def test_assembled_checks_are_independent_and_remember_delivered_alerts():
+def test_assembled_checks_are_independent_and_remember_delivered_alerts(
+    state_connection,
+):
     """Check two services twice but send their due notification once."""
     timezone = ZoneInfo("Europe/London")
     journeys = [
@@ -107,7 +92,7 @@ def test_assembled_checks_are_independent_and_remember_delivered_alerts():
     session.get.side_effect = get
     batch = build_orchestrator(
         journeys, 5, "test-refresh-token", "https://ntfy.invalid/topic",
-        session, LocalConnection(),
+        session, state_connection,
     )
     now = datetime(2026, 10, 27, 0, 20, tzinfo=timezone)
     journey_ids = [journey.journey_id for journey in journeys]
@@ -122,7 +107,9 @@ def test_assembled_checks_are_independent_and_remember_delivered_alerts():
     assert "8 minutes late" in message
 
 
-def test_assembled_cancellation_is_retried_without_other_alerts():
+def test_assembled_cancellation_is_retried_without_other_alerts(
+    state_connection,
+):
     """Retry a failed cancellation before stopping future checks."""
     timezone = ZoneInfo("Europe/London")
     journey = Journey(
@@ -155,7 +142,7 @@ def test_assembled_cancellation_is_retried_without_other_alerts():
     session.post.side_effect = [requests.ConnectionError(), response({})]
     batch = build_orchestrator(
         [journey], 5, "test-refresh-token", "https://ntfy.invalid/topic",
-        session, LocalConnection(),
+        session, state_connection,
     )
     now = datetime(2026, 10, 27, 8, 3, tzinfo=timezone)
 
@@ -170,7 +157,9 @@ def test_assembled_cancellation_is_retried_without_other_alerts():
     )
 
 
-def test_shared_rtt_outage_notifies_once_until_all_journeys_recover():
+def test_shared_rtt_outage_notifies_once_until_all_journeys_recover(
+    state_connection,
+):
     """Keep one outage across partial recoveries, then notify a new outage."""
     timezone = ZoneInfo("Europe/London")
     journeys = [
@@ -212,7 +201,7 @@ def test_shared_rtt_outage_notifies_once_until_all_journeys_recover():
     session.get.side_effect = get
     batch = build_orchestrator(
         journeys, 5, "test-refresh-token", "https://ntfy.invalid/topic",
-        session, LocalConnection(),
+        session, state_connection,
     )
     journey_ids = [journey.journey_id for journey in journeys]
     now = datetime(2026, 10, 27, 9, 0, tzinfo=timezone)

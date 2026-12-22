@@ -136,12 +136,6 @@ class MonitoringOrchestrator:
         boarding_departed = (
             self._train_status.has_departed_boarding_station(journey_id)
         )
-        if (
-            boarding_departed
-            and not self._train_status.is_boarding_origin(journey_id)
-        ):
-            return False
-
         odt = self._train_status.get_odt(journey_id)
         actual_departure = self._train_status.get_actual_departure(
             journey_id
@@ -161,7 +155,12 @@ class MonitoringOrchestrator:
                 odt, actual_departure
             )
 
-        delay = self._train_status.get_delay_minutes(journey_id)
+        delay = None
+        if (
+            not boarding_departed
+            or self._train_status.is_boarding_origin(journey_id)
+        ):
+            delay = self._train_status.get_delay_minutes(journey_id)
         delay_due = False
         delay_band = None
         if delay is not None:

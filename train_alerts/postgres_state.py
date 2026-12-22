@@ -28,31 +28,15 @@ class PostgresState:
     """Store independently notified state for each dated journey."""
 
     def __init__(self, connection: StateConnection) -> None:
-        """Create the state table using the supplied connection."""
+        """Store the supplied connection to the provisioned state schema."""
         self._connection = connection
-        self._connection.execute(
-            """CREATE TABLE IF NOT EXISTS journey_state (
-                journey_id TEXT PRIMARY KEY,
-                departure_band INTEGER,
-                delay_band INTEGER,
-                cancellation_notified BOOLEAN NOT NULL DEFAULT FALSE,
-                monitoring_stopped BOOLEAN NOT NULL DEFAULT FALSE
-            )"""
-        )
-        self._connection.execute(
-            """CREATE TABLE IF NOT EXISTS application_state (
-                name TEXT PRIMARY KEY,
-                outage_notified BOOLEAN NOT NULL DEFAULT FALSE
-            )"""
-        )
-        self._connection.commit()
 
     def _read(self, journey_id: str) -> Optional[tuple]:
         """Read a journey's stored values, if any."""
         return self._connection.execute(
             """SELECT departure_band, delay_band, cancellation_notified,
                       monitoring_stopped
-               FROM journey_state WHERE journey_id = %s""",
+               FROM uk_train_alerts.journey_state WHERE journey_id = %s""",
             (journey_id,),
         ).fetchone()
 
@@ -64,7 +48,8 @@ class PostgresState:
         ):
             raise ValueError("invalid state column")
         self._connection.execute(
-            f"""INSERT INTO journey_state (journey_id, {column})
+            f"""INSERT INTO uk_train_alerts.journey_state
+                (journey_id, {column})
                 VALUES (%s, %s)
                 ON CONFLICT (journey_id)
                 DO UPDATE SET {column} = EXCLUDED.{column}""",
@@ -102,7 +87,7 @@ class PostgresState:
     def get_data_outage_notified(self, journey_id: str) -> bool:
         """Return whether the shared data outage was reported."""
         row = self._connection.execute(
-            """SELECT outage_notified FROM application_state
+            """SELECT outage_notified FROM uk_train_alerts.application_state
                WHERE name = %s""",
             ("rtt",),
         ).fetchone()
@@ -111,7 +96,8 @@ class PostgresState:
     def _record_outage(self, notified: bool) -> None:
         """Commit the shared RTT outage notification state."""
         self._connection.execute(
-            """INSERT INTO application_state (name, outage_notified)
+            """INSERT INTO uk_train_alerts.application_state
+               (name, outage_notified)
                VALUES (%s, %s)
                ON CONFLICT (name)
                DO UPDATE SET outage_notified = EXCLUDED.outage_notified""",

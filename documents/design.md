@@ -4,9 +4,9 @@ This explains how UK Train Alerts is meant to work and why. The behaviour is
 specified precisely in the Gherkin scenarios in [`features/`](../features/),
 which are the reference. This page is the overview.
 
-The repository currently contains only a proof of concept,
-`check_trains.py`. The design below is the target for the `train_alerts`
-package that will replace it.
+The repository contains a proof of concept, `check_trains.py`, and components
+of the replacement `train_alerts` package. The package does not yet have a
+local entry point. The design below is its target.
 
 ## The idea
 
@@ -25,8 +25,9 @@ that were delivered.
 Notifications fall into four groups:
 
 - **Departure.** Whether the train left its origin on time, judged against the
-  origin departure time (ODT), even if you board at a later stop. A train that
-  has not left by its ODT is reported once, and again when it does leave.
+  origin departure time (ODT), even if you board at a later stop. An on-time
+  departure is reported once. A train that has not left by its ODT is reported
+  once, and again when it does leave.
 - **Delay.** Delay at your boarding station, against the boarding departure
   time (BDT), in bands of N minutes. You are told whenever the band changes,
   including when the train is back on time. Changes within a band are not
@@ -51,6 +52,13 @@ both.
 
 A journey is no longer monitored once the train has been cancelled, has
 departed your boarding station, or has been removed from the calendar.
+Before stopping because of boarding departure, the system evaluates whether
+an origin-departure notification is due, even when boarding is at a later
+station. If that notification cannot be delivered, it is retried at the
+next check.
+
+When boarding is at a later station, a boarding-delay notification is not
+sent after the train has departed that station.
 
 ## Failures
 
@@ -81,7 +89,26 @@ each check.
 
 The system runs as a systemd timer every five minutes on a home server,
 installed from a Debian package. Run state is kept in PostgreSQL on a separate
-server, and secrets are passed to the service as systemd credentials.
+server, in the `uk_train_alerts` schema of an existing database. An
+administrator creates the schema and grants the application role permission
+to use it without creating tables. The administrator is responsible for the
+table structure and applies the numbered SQL files in `migrations/`, starting
+with `001_create_initial_structure.sql`. The `schema_migrations` table records
+each applied version; the highest version is the latest. The application role
+needs `USAGE` on the schema and `SELECT`, `INSERT` and `UPDATE` on the state
+tables.
+
+The application does not run migrations or verify the schema version. For
+packaging, the migration files need to be included and the administrator is
+expected to extend the `Makefile` with a `make migrate` target. Before
+switching an existing installation, its state needs checking and, if needed,
+migrating separately.
+
+Secrets are passed to the service as systemd credentials.
+
+The [RTT API specification](https://realtimetrains.github.io/api-specification/)
+lists `data.rtt.io` as the API server. The infrastructure diagram's
+`api.rtt.io` label refers to the deprecated API portal and needs updating.
 
 ![Infrastructure diagram](../diagrams/infrastructure.drawio.svg)
 

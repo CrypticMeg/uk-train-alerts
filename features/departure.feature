@@ -12,7 +12,6 @@ Feature: Departure from origin
 
   # Rule: A train that departs its origin on time is notified once
 
-    @assumption
     Scenario: Train departs its origin on time
       Given the train departed its origin at 15:00
       When the system checks the train at 15:03
