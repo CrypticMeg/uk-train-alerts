@@ -15,7 +15,7 @@ Dependencies are declared in `pyproject.toml`. Python 3.13 is required.
 On Debian, install them with APT:
 
 ```bash
-sudo apt install python3-requests python3-yaml python3-dotenv \
+sudo apt install python3-requests python3-yaml python3-dotenv python3-psycopg \
     python3-pytest python3-pytest-bdd pycodestyle pydocstyle
 ```
 
@@ -23,6 +23,13 @@ Or, in a virtual environment:
 
 ```bash
 pip install -e '.[dev]'
+```
+
+Psycopg needs libpq. If it is not installed locally, the virtual environment
+can instead use its binary implementation:
+
+```bash
+pip install 'psycopg[binary]>=3.1'
 ```
 
 pytest-bdd is held below version 8 to match the version Debian packages, so
@@ -42,9 +49,22 @@ make test-unit        # unit tests for the train_alerts package
 make test-acceptance  # Gherkin scenarios against the train_alerts package
 ```
 
-The delay acceptance scenarios run against the orchestrator and fake
-adapters. Other acceptance scenarios remain skipped until their features are
-implemented. Run `pytest -rs tests/acceptance` to see why each one is skipped.
+Confirmed acceptance scenarios run against orchestrators and fake adapters.
+Unconfirmed assumptions remain skipped. Run `pytest -rs tests/acceptance` to
+see why each one is skipped.
+
+The new package can assemble the RTT, ntfy and PostgreSQL adapters, but has no
+local entry point yet. Its tests fake HTTP and use an in-memory SQL substitute;
+they do not verify a live RTT account, ntfy topic or PostgreSQL server.
+
+For the new configuration loader, each journey needs a unique `label` and an
+RTT `service_id` (the identity, without the namespace or date). `origin` is
+the boarding station. `origin_days_before` is the number of days between the
+train's origin date and the boarding date; it defaults to zero. Weekdays and
+the journey identity refer to the boarding date, including for overnight
+checking windows. Times are UK local times. On the autumn clock change, a
+window starts at the first occurrence and ends at the second; a local time
+skipped by the spring clock change is rejected.
 
 ## Layout
 

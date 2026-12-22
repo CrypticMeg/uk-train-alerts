@@ -106,7 +106,6 @@ Feature: Monitoring journeys
       When the system checks the trains
       Then no notification is sent
 
-    @assumption
     Scenario: Train data source fails again after recovering
       Given the train data source recovered at the last check
       And the train data source is unavailable

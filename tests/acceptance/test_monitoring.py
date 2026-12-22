@@ -257,6 +257,16 @@ def data_was_available(context):
     context["status"].data_available = True
 
 
+@given("the train data source recovered at the last check")
+def data_recovered(context):
+    """Run a successful check after an earlier reported outage."""
+    context["state"].record_data_outage_notified(context["journey_id"])
+    context["status"].data_available = True
+    context["orchestrator"].check_journey(
+        context["journey_id"], time(14, 30)
+    )
+
+
 @given("the train data source is unavailable")
 def data_unavailable(context):
     """Set the train data source unavailable."""
