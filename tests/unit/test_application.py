@@ -16,6 +16,9 @@ class LocalConnection:
     def __init__(self):
         """Create an isolated database."""
         self.connection = sqlite3.connect(":memory:")
+        self.connection.execute(
+            "ATTACH DATABASE ':memory:' AS uk_train_alerts"
+        )
 
     def execute(self, query, params=()):
         """Execute state SQL with translated placeholders."""
