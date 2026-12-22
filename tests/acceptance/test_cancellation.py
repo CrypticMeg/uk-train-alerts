@@ -1,9 +1,13 @@
 """Acceptance tests for the cancellation feature."""
 import pytest
+from datetime import time
+from unittest.mock import Mock
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from train_alerts.alert_rules import AlertRules
 from train_alerts.cancellation_orchestrator import CancellationOrchestrator
+from train_alerts.journey_orchestrator import JourneyOrchestrator
+from train_alerts.monitoring_orchestrator import MonitoringOrchestrator
 
 scenarios("cancellation.feature")
 
@@ -56,12 +60,34 @@ def context():
     status = FakeCancellationStatus()
     state = FakeCancellationState()
     notifier = FakeCancellationNotifier()
-    orchestrator = CancellationOrchestrator(
+    cancellation = CancellationOrchestrator(
         status, AlertRules(), notifier, state
     )
+    journey_status = Mock()
+    journey_status.is_data_available.return_value = True
+    journey_status.is_train_found.return_value = True
+    journey_status.has_departed_boarding_station.return_value = False
+    journey_status.is_boarding_origin.return_value = False
+    journey_status.get_odt.return_value = time(15, 0)
+    journey_status.get_actual_departure.return_value = None
+    journey_status.get_delay_minutes.return_value = 0
+    journey_state = Mock()
+    journey_state.get_data_outage_notified.return_value = False
+    journey_state.get_departure_band.return_value = None
+    journey_state.get_delay_band.return_value = None
+    journey_notifier = Mock()
+    journey_notifier.send_combined.return_value = True
+    journey_notifier.send_data_outage.return_value = True
+    monitoring = MonitoringOrchestrator(
+        journey_status, AlertRules(), journey_notifier, journey_state
+    )
+    orchestrator = JourneyOrchestrator(cancellation, monitoring)
     return {
         "journey_id": "journey-1",
         "status": status,
+        "journey_status": journey_status,
+        "journey_notifier": journey_notifier,
+        "monitoring": monitoring,
         "state": state,
         "notifier": notifier,
         "orchestrator": orchestrator,
@@ -92,7 +118,15 @@ def train_altered(context, alteration):
 @given("the commuter has been notified that the train departed on time")
 def previously_notified_departure(context):
     """Record the preceding departure notification."""
-    context["departure_notified"] = True
+    context["journey_status"].get_actual_departure.return_value = time(
+        15, 0
+    )
+    context["monitoring"].check_journey(
+        context["journey_id"], time(15, 3)
+    )
+    context["departure_notifications_before_check"] = len(
+        context["journey_notifier"].send_combined.call_args_list
+    )
 
 
 @given("the commuter has been notified that the train is cancelled")
@@ -104,8 +138,11 @@ def previously_notified_cancellation(context):
 @when(parsers.parse("the system checks the train at {hh:d}:{mm:d}"))
 def check_train(context, hh, mm):
     """Run a cancellation check."""
-    context["monitored"] = context["orchestrator"].check_cancellation(
-        context["journey_id"]
+    context["departure_notifications_before_check"] = len(
+        context["journey_notifier"].send_combined.call_args_list
+    )
+    context["monitored"] = context["orchestrator"].check_journey(
+        context["journey_id"], time(hh, mm)
     )
 
 
@@ -120,9 +157,9 @@ def notified_cancelled(context):
 @then("no departure notification is sent")
 def no_departure_notification(context):
     """Verify cancellation replaced or omitted departure notification."""
-    assert context["departure_notified"] if (
-        "departure_notified" in context
-    ) else True
+    assert len(
+        context["journey_notifier"].send_combined.call_args_list
+    ) == context["departure_notifications_before_check"]
 
 
 @then(
@@ -130,9 +167,14 @@ def no_departure_notification(context):
 )
 def no_not_yet_departed_notification(context):
     """Verify no late-departure notification was sent."""
+    notifications = context[
+        "journey_notifier"
+    ].send_combined.call_args_list
+    start = context["departure_notifications_before_check"]
+    calls = notifications[start:]
     assert all(
-        altered is False
-        for _, altered in context["notifier"].notifications
+        call.args[1] != -1
+        for call in calls
     )
 
 
